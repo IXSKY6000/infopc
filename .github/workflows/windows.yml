@@ -1,0 +1,36 @@
+name: Vérification Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Compiler l’exécutable autonome
+        run: |
+          dotnet restore InfoPC/InfoPC.csproj --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish InfoPC/InfoPC.csproj -c Release --no-restore -o artifacts
+      - name: Tester l’affichage et les mesures Windows
+        shell: pwsh
+        run: |
+          $env:INFOPC_VERIFY_LOG = Join-Path $env:RUNNER_TEMP 'infopc-check.log'
+          $test = Start-Process ./artifacts/InfoPC.exe -ArgumentList '--verify' -PassThru
+          if (!$test.WaitForExit(60000)) {
+            Stop-Process -Id $test.Id -Force
+            throw 'Vérification Windows interrompue après 60 secondes.'
+          }
+          if ($test.ExitCode -ne 0) {
+            if (Test-Path $env:INFOPC_VERIFY_LOG) { Get-Content $env:INFOPC_VERIFY_LOG }
+            throw "InfoPC a renvoyé le code $($test.ExitCode)."
+          }
