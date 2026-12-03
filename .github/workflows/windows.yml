@@ -3,6 +3,7 @@ name: Vérification Windows
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -34,3 +35,29 @@ jobs:
             if (Test-Path $env:INFOPC_VERIFY_LOG) { Get-Content $env:INFOPC_VERIFY_LOG }
             throw "InfoPC a renvoyé le code $($test.ExitCode)."
           }
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: InfoPC-windows-x64
+          path: artifacts/InfoPC.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: InfoPC-windows-x64
+      - name: Publier l’exécutable vérifié sur GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" InfoPC.exe --verify-tag \
+            --title "InfoPC $GITHUB_REF_NAME" \
+            --notes "Exécutable autonome pour Windows x64. Ouvrez la zone de notification pour accéder aux mesures et aux réglages des alertes."
