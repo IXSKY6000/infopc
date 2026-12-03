@@ -15,7 +15,8 @@ public partial class OverlayWindow : Window
     private const int TransparentToClicks = 0x20;
     private const int ToolWindow = 0x80;
     private const int NoActivate = 0x08000000;
-    private const uint MoveWithoutResizeOrActivation = 0x0001 | 0x0004 | 0x0010;
+    private static readonly IntPtr TopmostWindow = new(-1);
+    private const uint MoveWithoutResizeOrActivation = 0x0001 | 0x0010;
 
     private Reading[] _shown = [];
 
@@ -77,10 +78,10 @@ public partial class OverlayWindow : Window
             DpiScale dpi = VisualTreeHelper.GetDpi(this);
             int x = area.Value.Right - (bounds.Right - bounds.Left) - (int)Math.Round(16 * dpi.DpiScaleX);
             int y = area.Value.Top + (int)Math.Round(16 * dpi.DpiScaleY);
-            if (bounds.Left == x && bounds.Top == y)
+            // A borderless fullscreen app can move itself above an already-topmost alert.
+            if (!SetWindowPos(handle, TopmostWindow, x, y, 0, 0, MoveWithoutResizeOrActivation) ||
+                (bounds.Left == x && bounds.Top == y))
                 return;
-
-            SetWindowPos(handle, IntPtr.Zero, x, y, 0, 0, MoveWithoutResizeOrActivation);
         }
     }
 

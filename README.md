@@ -10,7 +10,10 @@ InfoPC surveille l’utilisation du CPU, du GPU et de la RAM en arrière-plan su
 
 Les alertes de charge sont activées à 100 % au premier lancement. Si seule la RAM atteint son seuil, seule la ligne RAM apparaît. Elle se masque à l’échantillon suivant sous le seuil. Le tableau de bord affiche aussi les températures, le volume de RAM utilisé et le nom du GPU mesuré. Les alertes thermiques sont désactivées au départ. Avec plusieurs GPU, InfoPC affiche la charge du GPU le plus occupé et la température la plus élevée parmi les capteurs accessibles.
 
-La disponibilité des mesures du GPU et des températures dépend du matériel, des pilotes et des autorisations Windows. Certains CPU requièrent [PawnIO](https://pawnio.eu/) et des droits administrateur pour exposer la température à [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6). InfoPC indique les mesures indisponibles par un tiret.
+### Températures indisponibles
+
+- **CPU.** Si un tiret apparaît sur un Ryzen Z1 Extreme, vérifiez que [PawnIO](https://pawnio.eu/) est installé. Quittez InfoPC depuis son icône près de l’horloge, puis relancez l’exécutable avec **Exécuter en tant qu’administrateur**. [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6) utilise ce pilote pour accéder à la sonde du processeur.
+- **GPU.** InfoPC essaie aussi la télémétrie du pilote graphique Windows. Sur une Radeon intégrée, le tiret reste affiché si le pilote ne fournit aucune température exploitable.
 
 Fermer le tableau de bord laisse la surveillance tourner. Pour l’arrêter, utilisez **Quitter** dans le menu de l’icône. Le lancement à l’ouverture de session Windows est facultatif.
 

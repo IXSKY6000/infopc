@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using LibreHardwareMonitor.Hardware;
+using LibreHardwareMonitor.PawnIo;
 
 namespace InfoPC;
 
@@ -30,6 +32,7 @@ internal sealed record Reading(Metric Metric, double? Value, string? Detail = nu
 internal sealed class HardwareMonitor : IDisposable
 {
     private readonly Computer _computer = new() { IsCpuEnabled = true, IsGpuEnabled = true };
+    private readonly string _missingCpuTemperature = DescribeMissingCpuTemperature();
     private SystemTimes? _previousCpu;
 
     public HardwareMonitor()
@@ -57,10 +60,7 @@ internal sealed class HardwareMonitor : IDisposable
                 hardware.Update();
                 if (hardware.HardwareType == HardwareType.Cpu)
                 {
-                    ISensor[] temperatures = hardware.Sensors.Where(s => s.SensorType == SensorType.Temperature).ToArray();
-                    var temperature = Maximum(temperatures, s => s.Name is "CPU Package" or "Core (Tctl/Tdie)" or "Core (Tdie)")
-                        ?? Maximum(temperatures, s => s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase));
-                    KeepHighest(readings, Metric.CpuTemperature, temperature, hardware.Name);
+                    KeepHighest(readings, Metric.CpuTemperature, Temperatures.ForCpu(ThermalSensors(hardware)), hardware.Name);
                 }
                 else if (hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
                 {
@@ -70,15 +70,23 @@ internal sealed class HardwareMonitor : IDisposable
                     if (load is double percent)
                         KeepHighest(readings, Metric.Gpu, Math.Clamp(percent, 0, 100), hardware.Name);
 
-                    var temperature = Maximum(hardware.Sensors, s => s.SensorType == SensorType.Temperature && s.Name == "GPU Core")
-                        ?? Maximum(hardware.Sensors, s => s.SensorType == SensorType.Temperature && s.Name == "GPU Hot Spot");
-                    KeepHighest(readings, Metric.GpuTemperature, temperature, hardware.Name);
+                    KeepHighest(readings, Metric.GpuTemperature, Temperatures.ForGpu(ThermalSensors(hardware)), hardware.Name);
                 }
             }
             catch (Exception exception)
             {
                 System.Diagnostics.Trace.WriteLine(exception);
             }
+        }
+
+        if (readings[(int)Metric.CpuTemperature].Value is null)
+            readings[(int)Metric.CpuTemperature] = new(Metric.CpuTemperature, null, _missingCpuTemperature);
+
+        if (readings[(int)Metric.GpuTemperature].Value is null)
+        {
+            double? temperature = WindowsGpuTemperature.Read();
+            readings[(int)Metric.GpuTemperature] = new(Metric.GpuTemperature, temperature,
+                temperature.HasValue ? "Capteur fourni par le pilote Windows" : "Aucune température fournie par le pilote graphique");
         }
 
         return readings;
@@ -89,6 +97,21 @@ internal sealed class HardwareMonitor : IDisposable
     private static double? Maximum(IEnumerable<ISensor> sensors, Func<ISensor, bool> matches) =>
         sensors.Where(s => matches(s) && s.Value is float value && float.IsFinite(value))
             .Select(s => (double?)s.Value).Max();
+
+    private static IEnumerable<(string Name, float? Value)> ThermalSensors(IHardware hardware) =>
+        hardware.Sensors.Where(sensor => sensor.SensorType == SensorType.Temperature)
+            .Select(sensor => (sensor.Name, sensor.Value));
+
+    private static string DescribeMissingCpuTemperature()
+    {
+        if (!PawnIo.IsInstalled)
+            return "PawnIO absent. Installez-le puis relancez InfoPC en administrateur.";
+
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)
+            ? "Aucune température CPU valide reçue via PawnIO"
+            : "PawnIO détecté. Relancez InfoPC en administrateur.";
+    }
 
     private static void KeepHighest(Reading[] readings, Metric metric, double? value, string device)
     {

@@ -118,7 +118,7 @@ public partial class DashboardWindow : Window
         public string Name => _reading.Name;
         public string Unit => _reading.Unit;
         public string Display => _reading.Display;
-        public string Detail => _reading.Value is null ? "Mesure indisponible" : _reading.Detail ?? string.Empty;
+        public string Detail => _reading.Detail ?? (_reading.Value is null ? "Mesure indisponible" : string.Empty);
         public bool Enabled => _preference.Enabled;
         public int Threshold => _preference.Threshold;
         public string AlertName => $"Alerte {Name}";
